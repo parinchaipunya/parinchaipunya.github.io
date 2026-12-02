@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Value-at-Risk Explorer</title>
+<meta name="description" content="Interactive explanation of Value-at-Risk for a standard normal loss: slide x, watch the exceedance probability, and compare with VaR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --ink: #1f2328;
+    --soft: #5c6470;
+    --line: #dcdad3;
+    --grid: #ecebe6;
+    --curve: #1f2328;
+    --exc: #d2601a;
+    --exc-fill: rgba(210, 96, 26, 0.28);
+    --var: #2457a6;
+    --var-fill: rgba(36, 87, 166, 0.16);
+    --ok: #1d7a46;
+    --ok-bg: #e6f4ec;
+    --bad: #b3261e;
+    --bad-bg: #fbe9e7;
+    --eq: #7a5a00;
+    --eq-bg: #fbf3d9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15171a;
+      --card: #1e2125;
+      --ink: #e8e6e1;
+      --soft: #9aa1ab;
+      --line: #33373d;
+      --grid: #2a2d32;
+      --curve: #e8e6e1;
+      --exc: #f08a4b;
+      --exc-fill: rgba(240, 138, 75, 0.30);
+      --var: #7aa7f0;
+      --var-fill: rgba(122, 167, 240, 0.18);
+      --ok: #6fd39b;
+      --ok-bg: #173325;
+      --bad: #f2867e;
+      --bad-bg: #3a1d1b;
+      --eq: #e8c867;
+      --eq-bg: #363016;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15171a; --card: #1e2125; --ink: #e8e6e1; --soft: #9aa1ab; --line: #33373d;
+    --grid: #2a2d32; --curve: #e8e6e1; --exc: #f08a4b; --exc-fill: rgba(240,138,75,0.30);
+    --var: #7aa7f0; --var-fill: rgba(122,167,240,0.18); --ok: #6fd39b; --ok-bg: #173325;
+    --bad: #f2867e; --bad-bg: #3a1d1b; --eq: #e8c867; --eq-bg: #363016;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 "IBM Plex Sans", system-ui, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1, h2 { font-family: "Source Serif 4", Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); margin: 0 0 6px; }
+  h2 { font-size: 1.3rem; margin: 0 0 10px; }
+  .lede { color: var(--soft); margin: 0 0 24px; max-width: 70ch; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+
+  /* controls */
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; }
+  @media (max-width: 720px) { .controls { grid-template-columns: 1fr; } }
+  .ctl label { display: flex; justify-content: space-between; align-items: baseline; font-weight: 500; margin-bottom: 4px; }
+  .ctl label .mono { font-size: 1.05rem; }
+  .ctl.x label .mono { color: var(--exc); }
+  .ctl.a label .mono { color: var(--var); }
+  input[type=range] { width: 100%; height: 28px; margin: 0; }
+  .ctl.x input { accent-color: var(--exc); }
+  .ctl.a input { accent-color: var(--var); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip {
+    font: 500 13px "IBM Plex Mono", monospace;
+    padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: transparent; color: var(--soft);
+    cursor: pointer;
+  }
+  .chip:hover { border-color: var(--soft); color: var(--ink); }
+  .chip.on { background: var(--var); border-color: var(--var); color: var(--card); }
+  .chip.snap { color: var(--exc); border-color: var(--exc); }
+  .chip.snap:hover { background: var(--exc); color: var(--card); }
+
+  /* readouts */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+  @media (max-width: 720px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font-size: 13px; color: var(--soft); }
+  .stat .v { font: 500 1.35rem "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
+  .stat.exc .v { color: var(--exc); }
+  .stat.var .v { color: var(--var); }
+
+  .verdict { margin-top: 14px; border-radius: 10px; padding: 12px 14px; font-size: 15px; }
+  .verdict b { font-weight: 600; }
+  .verdict.below { background: var(--bad-bg); color: var(--bad); }
+  .verdict.above { background: var(--ok-bg); color: var(--ok); }
+  .verdict.eq { background: var(--eq-bg); color: var(--eq); }
+  .verdict .katex { color: inherit; }
+
+  /* compare bars */
+  .bars { margin-top: 14px; display: grid; gap: 6px; }
+  .bar { display: grid; grid-template-columns: 92px 1fr 78px; align-items: center; gap: 10px; font-size: 13px; }
+  .bar .track { height: 12px; background: var(--grid); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 6px; transition: width .08s linear; }
+  .bar.e .fill { background: var(--exc); }
+  .bar.t .fill { background: var(--var); }
+  .bar .num { text-align: right; }
+
+  /* charts */
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .chart-head p { margin: 0 0 8px; color: var(--soft); font-size: 14px; }
+  svg.chart { display: block; width: 100%; height: 280px; touch-action: none; cursor: ew-resize; user-select: none; }
+  @media (max-width: 560px) { svg.chart { height: 230px; } }
+  svg text { font-family: "IBM Plex Sans", sans-serif; font-size: 12px; fill: var(--soft); }
+  svg .lbl { font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--soft); margin-top: 6px; }
+  .legend > span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .legend > .le::before { background: var(--exc-fill); border: 1px solid var(--exc); }
+  .legend > .lv::before { background: var(--var-fill); border: 1px dashed var(--var); }
+  .kicker { font: 600 12px "IBM Plex Sans", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin: 0 0 8px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 0 0 28px; overflow-x: auto; scrollbar-width: none; }
+  .tab {
+    font: 500 15px "IBM Plex Sans", sans-serif; padding: 10px 14px; border: 0; background: none;
+    color: var(--soft); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--var); font-weight: 600; }
+  .view[hidden] { display: none; }
+  h2.section { font-size: clamp(1.4rem, 3.2vw, 1.8rem); margin: 40px 0 6px; }
+  .legend > .lp::before { background: var(--eq-bg); border: 1px solid var(--eq); }
+  .toggle { font-size: 13px; color: var(--soft); display: flex; gap: 6px; align-items: center; }
+
+  /* math notes */
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  .steps li { counter-increment: s; position: relative; padding-left: 36px; margin-bottom: 14px; }
+  .steps li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--var); color: var(--card); font: 600 13px/24px "IBM Plex Sans", sans-serif; text-align: center;
+  }
+  .live { color: var(--var); }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  table.q { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.q th, table.q td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.q th:first-child, table.q td:first-child { text-align: left; }
+  table.q tbody tr { cursor: pointer; }
+  table.q tbody tr:hover { background: var(--grid); }
+  table.q tr.cur td { color: var(--var); font-weight: 600; }
+  .note { color: var(--soft); font-size: 14px; }
+  .twocol { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  .twocol > * { min-width: 0; }
+  @media (max-width: 820px) { .twocol { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="kicker">Value-at-Risk explorer</p>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-normal" aria-selected="true">1 · Normal</button>
+    <button class="tab" role="tab" id="t-gap" aria-selected="false">2 · Gap</button>
+    <button class="tab" role="tab" id="t-discrete" aria-selected="false">3 · Discrete</button>
+  </nav>
+
+  <div class="view" id="v-normal">
+  <h1>Value-at-Risk of a standard normal loss</h1>
+  <p class="lede">
+    Let the loss be \(X \sim N(0,1)\), with larger values meaning bigger losses.
+    Slide the threshold \(x\) to see how often the loss exceeds it, \(P(X > x)\), and compare that with the
+    tolerance \(1-\alpha\) that defines \(\mathrm{VaR}_\alpha(X)\).
+  </p>
+
+  <section class="card">
+    <div class="controls">
+      <div class="ctl x">
+        <label for="xs"><span>Threshold \(x\)</span> <span class="mono" id="xv"></span></label>
+        <input id="xs" type="range" min="-4" max="4" step="0.01" value="1">
+        <div class="chips">
+          <button class="chip snap" id="snap">Snap x to VaR</button>
+        </div>
+      </div>
+      <div class="ctl a">
+        <label for="as"><span>Confidence level \(\alpha\)</span> <span class="mono" id="av"></span></label>
+        <input id="as" type="range" min="0.5" max="0.999" step="0.001" value="0.95">
+        <div class="chips" id="achips"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Threshold \(x\)</div><div class="v" id="s-x"></div></div>
+      <div class="stat exc"><div class="k">Exceedance \(P(X&gt;x)\)</div><div class="v" id="s-e"></div></div>
+      <div class="stat var"><div class="k">Tolerance \(1-\alpha\)</div><div class="v" id="s-t"></div></div>
+      <div class="stat var"><div class="k">\(\mathrm{VaR}_\alpha(X)\)</div><div class="v" id="s-v"></div></div>
+    </div>
+
+    <div class="bars">
+      <div class="bar e"><span>\(P(X&gt;x)\)</span><div class="track"><div class="fill" id="b-e"></div></div><span class="num mono" id="bn-e"></span></div>
+      <div class="bar t"><span>\(1-\alpha\)</span><div class="track"><div class="fill" id="b-t"></div></div><span class="num mono" id="bn-t"></span></div>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Density: the exceedance probability is a tail area</h2>
+      <p>Drag on the chart to move \(x\).</p>
+    </div>
+    <svg class="chart" id="pdf" role="img" aria-label="Standard normal density with the tail beyond x shaded and the VaR line marked"></svg>
+    <div class="legend">
+      <span class="le">Area to the right of \(x\) is \(P(X&gt;x)\)</span>
+      <span class="lv">Area to the right of \(\mathrm{VaR}_\alpha\) is exactly \(1-\alpha\)</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Exceedance curve: VaR is where it crosses \(1-\alpha\)</h2>
+      <label class="toggle"><input type="checkbox" id="logy" checked> log scale</label>
+    </div>
+    <svg class="chart" id="sf" role="img" aria-label="Exceedance probability curve 1 minus Phi of x, with the level 1 minus alpha and the VaR crossing marked"></svg>
+    <div class="legend">
+      <span class="le">\(x \mapsto P(X&gt;x) = 1-\Phi(x)\), decreasing</span>
+      <span class="lv">Level \(1-\alpha\); first \(x\) at or below it is \(\mathrm{VaR}_\alpha\)</span>
+    </div>
+  </section>
+
+  <div class="twocol">
+    <section class="card">
+      <h2>How the number is computed</h2>
+      <ol class="steps">
+        <li>
+          <b>Definition.</b> VaR at level \(\alpha\) is the smallest threshold whose exceedance probability is within the tolerance:
+          $$\begin{aligned}\mathrm{VaR}_\alpha(X) &amp;= \inf\{x \in \mathbb{R} : P(X \le x) \ge \alpha\} \\ &amp;= \inf\{x \in \mathbb{R} : P(X &gt; x) \le 1-\alpha\}.\end{aligned}$$
+        </li>
+        <li>
+          <b>Use continuity.</b> For \(X \sim N(0,1)\) the CDF \(\Phi\) is continuous and strictly increasing, so the infimum is attained where
+          \(\Phi(x) = \alpha\), that is,
+          $$\mathrm{VaR}_\alpha(X) = \Phi^{-1}(\alpha).$$
+        </li>
+        <li>
+          <b>Plug in.</b> <span id="step3"></span>
+        </li>
+        <li>
+          <b>Check.</b> <span id="step4"></span>
+        </li>
+        <li>
+          <b>Compare any \(x\).</b> Because \(x \mapsto P(X&gt;x)\) is strictly decreasing,
+          $$\begin{aligned} x &lt; \mathrm{VaR}_\alpha &amp;\iff P(X&gt;x) &gt; 1-\alpha,\\ x &gt; \mathrm{VaR}_\alpha &amp;\iff P(X&gt;x) &lt; 1-\alpha.\end{aligned}$$
+        </li>
+        <li>
+          <b>General normal.</b> If \(L \sim N(\mu,\sigma^2)\) then \(L = \mu + \sigma X\) and
+          \(\mathrm{VaR}_\alpha(L) = \mu + \sigma\,\Phi^{-1}(\alpha)\).
+        </li>
+      </ol>
+      <p class="note">\(\Phi^{-1}\) has no closed form. This page evaluates it numerically (Acklam's rational approximation refined by one Halley step), accurate to about \(10^{-9}\).</p>
+    </section>
+
+    <section class="card">
+      <h2>Common quantiles</h2>
+      <table class="q">
+        <thead><tr><th>\(\alpha\)</th><th>\(1-\alpha\)</th><th>\(\Phi^{-1}(\alpha)\)</th></tr></thead>
+        <tbody id="qtab"></tbody>
+      </table>
+      <p class="note">Click a row to set \(\alpha\).</p>
+    </section>
+  </div>
+  </div>
+
+  <div class="view" id="v-gap" hidden>
+  <h1>Many thresholds with the same exceedance probability</h1>
+  <p class="lede">
+    For the normal, \(x \mapsto P(X&gt;x)\) is strictly decreasing, so exactly one \(x\) has \(P(X&gt;x) = 1-\alpha\).
+    That fails when the distribution has a gap with no probability mass in it.
+    Here the loss is a mixture. With probability \(0.95\) it is an ordinary loss: a standard normal cut off at \(1\).
+    With probability \(0.05\) it is a large loss \(3 + G\) with \(G \sim \mathrm{Gamma}(2, \text{rate } 2)\).
+    No loss falls between \(1\) and \(3\), so every \(x\) in \([1,3]\) has the same exceedance probability, \(0.05\).
+    Take \(\alpha = 0.95\).
+  </p>
+
+  <section class="card">
+    <div class="controls">
+      <div class="ctl x">
+        <label for="xs2"><span>Threshold \(x\)</span> <span class="mono" id="xv2"></span></label>
+        <input id="xs2" type="range" min="-3" max="6" step="0.01" value="2">
+        <div class="chips">
+          <button class="chip snap" data-x="1">x = 1 (VaR)</button>
+          <button class="chip snap" data-x="2">x = 2</button>
+          <button class="chip snap" data-x="3">x = 3</button>
+        </div>
+      </div>
+      <div class="ctl a">
+        <label><span>Confidence level \(\alpha\)</span> <span class="mono">0.95</span></label>
+        <p class="note" style="margin:4px 0 0">Fixed so that \(1-\alpha\) equals the mass of the large-loss part. For any other \(\alpha\), only one \(x\) would have \(P(X&gt;x) = 1-\alpha\).</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Threshold \(x\)</div><div class="v" id="s2-x"></div></div>
+      <div class="stat exc"><div class="k">Exceedance \(P(X&gt;x)\)</div><div class="v" id="s2-e"></div></div>
+      <div class="stat var"><div class="k">Tolerance \(1-\alpha\)</div><div class="v">0.0500</div></div>
+      <div class="stat var"><div class="k">\(\mathrm{VaR}_{0.95}(X)\)</div><div class="v">1.0000</div></div>
+    </div>
+    <div class="verdict" id="verdict2"></div>
+
+    <div class="chart-head" style="margin-top:18px">
+      <h2>Density with a gap</h2>
+      <p>Drag on the chart to move \(x\).</p>
+    </div>
+    <svg class="chart" id="pdf2" role="img" aria-label="Mixture density with no mass between 1 and 3; the tail beyond x is shaded and the interval 1 to 3 is marked"></svg>
+    <div class="legend">
+      <span class="le">Area to the right of \(x\) is \(P(X&gt;x)\)</span>
+      <span class="lv">Area to the right of \(\mathrm{VaR}_{0.95} = 1\) is \(0.05\)</span>
+      <span class="lp">\(P(X&gt;x) = 0.05\) for every \(x\) in \([1,3]\)</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Exceedance curve: flat at \(1-\alpha\) on \([1,3]\)</h2>
+      <label class="toggle"><input type="checkbox" id="logy2" checked> log scale</label>
+    </div>
+    <svg class="chart" id="sf2" role="img" aria-label="Exceedance probability of the mixture: decreasing to 0.05 at x equals 1, flat at 0.05 until x equals 3, then decreasing again"></svg>
+    <div class="legend">
+      <span class="le">\(x \mapsto P(X&gt;x)\), decreasing but not strictly</span>
+      <span class="lv">Level \(1-\alpha = 0.05\); first \(x\) at or below it is \(\mathrm{VaR}_{0.95} = 1\)</span>
+      <span class="lp">Every \(x\) in \([1,3]\) sits exactly on the level</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Why VaR picks the left end</h2>
+    <ol class="steps">
+      <li>
+        <b>Density.</b> With \(\varphi, \Phi\) the standard normal pdf and CDF,
+        $$f(x) = 0.95\,\frac{\varphi(x)}{\Phi(1)}\,\mathbf{1}_{\{x \le 1\}} + 0.05 \cdot 4(x-3)\,e^{-2(x-3)}\,\mathbf{1}_{\{x \ge 3\}}.$$
+      </li>
+      <li>
+        <b>Exceedance probability.</b>
+        $$P(X&gt;x) = \begin{cases} 0.05 + 0.95\,\dfrac{\Phi(1)-\Phi(x)}{\Phi(1)}, &amp; x &lt; 1,\\[4pt] 0.05, &amp; 1 \le x \le 3,\\[2pt] 0.05\,e^{-2(x-3)}\bigl(1 + 2(x-3)\bigr), &amp; x &gt; 3. \end{cases}$$
+      </li>
+      <li>
+        <b>Many solutions.</b> The equation \(P(X&gt;x) = 1-\alpha = 0.05\) holds for every \(x\) in the interval:
+        $$\{x : P(X&gt;x) = 0.05\} = [1, 3].$$
+        So \(\Phi^{-1}\)-style “solve \(F(x) = \alpha\)” does not give a single answer.
+      </li>
+      <li>
+        <b>The definition settles it.</b> VaR is the infimum of the thresholds that meet the tolerance:
+        $$\mathrm{VaR}_{0.95}(X) = \inf\{x : P(X&gt;x) \le 0.05\} = \inf\,[1, \infty) = 1.$$
+        The thresholds in \((1, 3]\) have the same exceedance probability, but they are not the smallest such threshold.
+        The right end, \(3 = \inf\{x : P(X \le x) &gt; 0.95\}\), is the upper \(\alpha\)-quantile; VaR is the lower one.
+      </li>
+    </ol>
+  </section>
+  </div>
+
+  <div class="view" id="v-discrete" hidden>
+  <h1>Value-at-Risk of a discrete loss</h1>
+  <p class="lede">
+    The loss \(X\) takes only five values (say, in thousands), with the probabilities in the table below.
+    Now \(x \mapsto P(X&gt;x)\) is a step function: flat between the atoms and jumping down at each one.
+    For most \(\alpha\), no \(x\) gives exactly \(P(X&gt;x) = 1-\alpha\), because the exceedance jumps over the level.
+    VaR is still well defined by the infimum, and it always lands on an atom.
+  </p>
+
+  <section class="card">
+    <div class="controls">
+      <div class="ctl x">
+        <label for="xs3"><span>Threshold \(x\)</span> <span class="mono" id="xv3"></span></label>
+        <input id="xs3" type="range" min="-10" max="110" step="0.5" value="30">
+        <div class="chips">
+          <button class="chip snap" id="snap3">Snap x to VaR</button>
+        </div>
+      </div>
+      <div class="ctl a">
+        <label for="as3"><span>Confidence level \(\alpha\)</span> <span class="mono" id="av3"></span></label>
+        <input id="as3" type="range" min="0.5" max="0.999" step="0.001" value="0.95">
+        <div class="chips" id="achips3"></div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">Threshold \(x\)</div><div class="v" id="s3-x"></div></div>
+      <div class="stat exc"><div class="k">Exceedance \(P(X&gt;x)\)</div><div class="v" id="s3-e"></div></div>
+      <div class="stat var"><div class="k">Tolerance \(1-\alpha\)</div><div class="v" id="s3-t"></div></div>
+      <div class="stat var"><div class="k">\(\mathrm{VaR}_\alpha(X)\)</div><div class="v" id="s3-v"></div></div>
+    </div>
+    <div class="bars">
+      <div class="bar e"><span>\(P(X&gt;x)\)</span><div class="track"><div class="fill" id="b3-e"></div></div><span class="num mono" id="bn3-e"></span></div>
+      <div class="bar t"><span>\(1-\alpha\)</span><div class="track"><div class="fill" id="b3-t"></div></div><span class="num mono" id="bn3-t"></span></div>
+    </div>
+    <div class="verdict" id="verdict3"></div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Probability mass: the exceedance is a sum of atoms</h2>
+      <p>Drag on the chart to move \(x\).</p>
+    </div>
+    <svg class="chart" id="pmf3" role="img" aria-label="Probability mass function with the atoms to the right of x highlighted and the VaR atom circled"></svg>
+    <div class="legend">
+      <span class="le">Atoms to the right of \(x\); their masses add up to \(P(X&gt;x)\)</span>
+      <span class="lv">The circled atom is \(\mathrm{VaR}_\alpha\)</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="chart-head">
+      <h2>Exceedance step function</h2>
+      <p>Filled dot: value at the atom. Open dot: value just before it.</p>
+    </div>
+    <svg class="chart" id="sf3" role="img" aria-label="Exceedance probability as a step function, with the level 1 minus alpha and the VaR atom marked"></svg>
+    <div class="legend">
+      <span class="le">\(x \mapsto P(X&gt;x)\), right-continuous, jumps down by \(p_k\) at \(x_k\)</span>
+      <span class="lv">Level \(1-\alpha\); steps drawn in blue meet the tolerance</span>
+    </div>
+  </section>
+
+  <div class="twocol">
+    <section class="card">
+      <h2>How the number is computed</h2>
+      <ol class="steps">
+        <li>
+          <b>Definition.</b> With \(F(x) = P(X \le x)\),
+          $$\begin{aligned}\mathrm{VaR}_\alpha(X) &amp;= \inf\{x : F(x) \ge \alpha\} \\ &amp;= \inf\{x : P(X&gt;x) \le 1-\alpha\}.\end{aligned}$$
+        </li>
+        <li>
+          <b>Read the table.</b> \(F\) is flat between atoms and jumps by \(p_k\) at \(x_k\), so the infimum is attained at an atom:
+          $$\mathrm{VaR}_\alpha(X) = \min\{x_k : F(x_k) \ge \alpha\},$$
+          the first row whose cumulative probability reaches \(\alpha\).
+        </li>
+        <li><b>Plug in.</b> <span id="step3-3"></span></li>
+        <li><b>Check.</b> <span id="step3-4"></span></li>
+        <li>
+          <b>When is \(P(X&gt;x) = 1-\alpha\) solvable?</b> Only when \(\alpha\) is one of the values \(F(x_k)\): here \(0.6, 0.8, 0.92, 0.97\).
+          Then it holds on the whole interval \([x_k, x_{k+1})\), as in the gap example, and VaR is the left end \(x_k\).
+          For any other \(\alpha\) there is no solution, and VaR is the atom where \(P(X&gt;x)\) jumps over \(1-\alpha\).
+          Compare \(\alpha = 0.92\) with \(\alpha = 0.95\).
+        </li>
+      </ol>
+    </section>
+
+    <section class="card">
+      <h2>The distribution</h2>
+      <table class="q">
+        <thead><tr><th>\(x_k\)</th><th>\(p_k\)</th><th>\(F(x_k)\)</th><th>\(P(X&gt;x_k)\)</th></tr></thead>
+        <tbody id="atab"></tbody>
+      </table>
+      <p class="note">The highlighted row is \(\mathrm{VaR}_\alpha\). Click a row to set \(x\) to that atom.</p>
+    </section>
+  </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // ---------- numerics ----------
+  // erfc with fractional error < 1.2e-7 everywhere (Numerical Recipes, erfcc)
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const S = x => 0.5 * erfc(x / Math.SQRT2);          // P(X > x)
+  const Phi = x => 0.5 * erfc(-x / Math.SQRT2);       // P(X <= x)
+  const pdf = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+
+  function invPhi(p) {
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    const pl = 0.02425;
+    let q, r, x;
+    if (p < pl) {
+      q = Math.sqrt(-2 * Math.log(p));
+      x = (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    } else if (p > 1 - pl) {
+      q = Math.sqrt(-2 * Math.log(1 - p));
+      x = -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    } else {
+      q = p - 0.5; r = q * q;
+      x = (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+    }
+    // one Halley refinement step
+    const e = Phi(x) - p, u = e * Math.sqrt(2 * Math.PI) * Math.exp(0.5 * x * x);
+    return x - u / (1 + 0.5 * x * u);
+  }
+
+  // ---------- formatting ----------
+  const f = (v, d = 4) => v.toFixed(d);
+  function fp(p) {               // probability, readable across scales
+    if (p >= 0.001) return p.toFixed(4);
+    return p.toExponential(2);
+  }
+  const fa = a => {              // alpha with as many decimals as needed
+    const s = a.toFixed(3);
+    return s.replace(/0+$/, '').replace(/\.$/, '');
+  };
+
+  // ---------- state ----------
+  const $ = id => document.getElementById(id);
+  const xs = $('xs'), as = $('as');
+  const state = { x: 1, a: 0.95 };
+
+  const presets = [0.9, 0.95, 0.975, 0.99, 0.995, 0.999];
+  const achips = $('achips');
+  presets.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = fa(p); b.dataset.a = p;
+    b.onclick = () => setA(p);
+    achips.appendChild(b);
+  });
+  const qtab = $('qtab');
+  presets.forEach(p => {
+    const tr = document.createElement('tr');
+    tr.dataset.a = p;
+    tr.innerHTML = `<td class="mono">${fa(p)}</td><td class="mono">${fa(+(1 - p).toFixed(3))}</td><td class="mono">${f(invPhi(p))}</td>`;
+    tr.onclick = () => setA(p);
+    qtab.appendChild(tr);
+  });
+
+  function setX(v) { state.x = Math.max(-4, Math.min(4, v)); xs.value = state.x; render(); }
+  function setA(v) { state.a = v; as.value = v; render(); }
+  xs.addEventListener('input', () => { state.x = +xs.value; render(); });
+  as.addEventListener('input', () => { state.a = +as.value; render(); });
+  $('snap').onclick = () => setX(+invPhi(state.a).toFixed(4));
+
+  // ---------- svg helpers ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  const M = { l: 52, r: 14, t: 16, b: 34 };
+  function frame(svg, X0, X1, tick = 1) {
+    const W = svg.clientWidth || 800, H = svg.clientHeight || 280;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const sx = v => M.l + (v - X0) / (X1 - X0) * (W - M.l - M.r);
+    return { W, H, X0, X1, tick, sx, inv: px => X0 + (px - M.l) / (W - M.l - M.r) * (X1 - X0) };
+  }
+  const el = (tag, attrs, text) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  function xAxis(svg, F, sy0) {
+    for (let t = Math.ceil(F.X0 / F.tick) * F.tick; t <= F.X1; t += F.tick) {
+      svg.appendChild(el('line', { x1: F.sx(t), x2: F.sx(t), y1: M.t, y2: sy0, stroke: css('--grid') }));
+      svg.appendChild(el('text', { x: F.sx(t), y: F.H - M.b + 18, 'text-anchor': 'middle' }, t));
+    }
+    svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy0, y2: sy0, stroke: css('--line') }));
+  }
+
+  // labels for x and VaR on opposite sides of their lines
+  function markerLabels(svg, F, xv, vv, yTop) {
+    const px = F.sx(xv), pv = F.sx(vv);
+    const xLeft = px <= pv;
+    const lx = el('text', { x: px + (xLeft ? -5 : 5), y: yTop, 'text-anchor': xLeft ? 'end' : 'start', class: 'lbl' }, 'x');
+    lx.style.fill = css('--exc');
+    const lv = el('text', { x: pv + (xLeft ? 5 : -5), y: yTop, 'text-anchor': xLeft ? 'start' : 'end', class: 'lbl' }, 'VaR');
+    lv.style.fill = css('--var');
+    svg.append(lx, lv);
+  }
+
+  // Generic density plot. cfg: { svg, X0, X1, Y1, dens, surv, x, v, breaks, plateau }
+  // `breaks` are points where the density jumps, so the path drops vertically there.
+  function drawDensity(cfg) {
+    const { svg, X0, X1, Y1, dens, surv, x, v } = cfg;
+    svg.replaceChildren();
+    const F = frame(svg, X0, X1);
+    const sy = y => F.H - M.b - y / Y1 * (F.H - M.t - M.b - 18);
+    const sy0 = sy(0);
+    const step = Y1 > 0.45 ? 0.1 : 0.1;
+    for (let t = step; t < Y1; t += step) {
+      svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(t), y2: sy(t), stroke: css('--grid') }));
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(t) + 4, 'text-anchor': 'end' }, t.toFixed(1)));
+    }
+    xAxis(svg, F, sy0);
+
+    // sample points, inserting both sides of every jump
+    const N = 360, pts = [];
+    for (let i = 0; i <= N; i++) pts.push(X0 + (X1 - X0) * i / N);
+    for (const b of cfg.breaks || []) pts.push(b - 1e-9, b + 1e-9);
+    pts.sort((p, q) => p - q);
+    const path = from => {
+      let d = `M${F.sx(from)},${sy0}L${F.sx(from)},${sy(dens(from + 1e-9))}`;
+      for (const p of pts) if (p > from) d += `L${F.sx(p)},${sy(dens(p))}`;
+      return d + `L${F.sx(X1)},${sy0}Z`;
+    };
+
+    // plateau band
+    if (cfg.plateau) {
+      const [a, b] = cfg.plateau;
+      svg.appendChild(el('rect', { x: F.sx(a), y: M.t, width: F.sx(b) - F.sx(a), height: sy0 - M.t, fill: css('--eq-bg') }));
+      svg.appendChild(el('rect', { x: F.sx(a), y: sy0 - 3, width: F.sx(b) - F.sx(a), height: 6, rx: 3, fill: css('--eq') }));
+    }
+
+    const vC = Math.min(v, X1);
+    svg.appendChild(el('path', { d: path(vC), fill: css('--var-fill'), stroke: css('--var'), 'stroke-dasharray': '4 3', 'stroke-width': 1 }));
+    svg.appendChild(el('path', { d: path(x), fill: css('--exc-fill'), stroke: 'none' }));
+
+    let d = '';
+    pts.forEach((p, i) => { d += (i ? 'L' : 'M') + F.sx(p) + ',' + sy(dens(p)); });
+    svg.appendChild(el('path', { d, fill: 'none', stroke: css('--curve'), 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
+
+    if (v <= X1) svg.appendChild(el('line', { x1: F.sx(v), x2: F.sx(v), y1: M.t + 4, y2: sy0, stroke: css('--var'), 'stroke-width': 1.8, 'stroke-dasharray': '6 4' }));
+    svg.appendChild(el('line', { x1: F.sx(x), x2: F.sx(x), y1: M.t + 4, y2: sy0, stroke: css('--exc'), 'stroke-width': 2.2 }));
+    svg.appendChild(el('circle', { cx: F.sx(x), cy: sy(dens(x)), r: 4.5, fill: css('--exc') }));
+    markerLabels(svg, F, x, vC, M.t + 12);
+    if (cfg.plateau) {
+      const [a, b] = cfg.plateau, cx = (F.sx(a) + F.sx(b)) / 2;
+      const halo = { stroke: css('--eq-bg'), 'stroke-width': 5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+      const t = el('text', { x: cx, y: sy(Y1 * 0.55), 'text-anchor': 'middle', class: 'lbl', ...halo }, 'P(X > x) = 0.05');
+      const t2 = el('text', { x: cx, y: sy(Y1 * 0.55) + 16, 'text-anchor': 'middle', ...halo }, 'for every x here');
+      t.style.fill = t2.style.fill = css('--eq');
+      svg.append(t, t2);
+    }
+
+    const t = el('text', { x: F.W - M.r - 4, y: sy(Y1 * 0.84), 'text-anchor': 'end', class: 'lbl' }, `P(X > x) = ${fp(surv(x))}`);
+    t.style.fill = css('--exc');
+    svg.appendChild(t);
+  }
+
+  // ---------- example 2: mixture with a gap on (1, 3) ----------
+  const P1 = Phi(1);
+  const dens2 = x => {
+    let y = 0;
+    if (x <= 1) y += 0.95 * pdf(x) / P1;
+    if (x >= 3) { const t = x - 3; y += 0.05 * 4 * t * Math.exp(-2 * t); }
+    return y;
+  };
+  const surv2 = x => {
+    if (x < 1) return 0.05 + 0.95 * (P1 - Phi(x)) / P1;
+    if (x <= 3) return 0.05;
+    const t = x - 3;
+    return 0.05 * Math.exp(-2 * t) * (1 + 2 * t);
+  };
+  const xs2 = $('xs2');
+  const state2 = { x: 2 };
+  function setX2(v) { state2.x = Math.max(-3, Math.min(6, v)); xs2.value = state2.x; render(); }
+  xs2.addEventListener('input', () => { state2.x = +xs2.value; render(); });
+  document.querySelectorAll('[data-x]').forEach(b => b.onclick = () => setX2(+b.dataset.x));
+
+  // ---------- exceedance chart (example 1) ----------
+  const sfSvg = $('sf'), logy = $('logy');
+  logy.addEventListener('change', render);
+  function drawSf(v) {
+    const svg = sfSvg; svg.replaceChildren();
+    const F = frame(svg, -4, 4);
+    const isLog = logy.checked;
+    const LMIN = -5; // 1e-5
+    const h = F.H - M.t - M.b - 18;
+    const sy = isLog
+      ? p => F.H - M.b - (Math.log10(Math.max(p, 1e-5)) - LMIN) / (0 - LMIN) * h
+      : p => F.H - M.b - p * h;
+    const sy0 = F.H - M.b;
+    const ticks = isLog ? [1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1] : [0, 0.25, 0.5, 0.75, 1];
+    for (const t of ticks) {
+      svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(t), y2: sy(t), stroke: css('--grid') }));
+      const lab = isLog ? (t === 1 ? '1' : `1e${Math.round(Math.log10(t))}`) : String(t);
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(t) + 4, 'text-anchor': 'end' }, lab));
+    }
+    xAxis(svg, F, sy0);
+
+    const tol = 1 - state.a;
+    svg.appendChild(el('rect', { x: M.l, y: sy(tol), width: F.W - M.l - M.r, height: Math.max(0, sy0 - sy(tol)), fill: css('--var-fill') }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(tol), y2: sy(tol), stroke: css('--var'), 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    const tl = el('text', { x: F.W - M.r - 6, y: sy(tol) - 6, 'text-anchor': 'end', class: 'lbl' }, `1 − α = ${fp(tol)}`);
+    tl.style.fill = css('--var');
+
+    const N = 240;
+    let d = '';
+    for (let i = 0; i <= N; i++) {
+      const xx = -4 + 8 * i / N;
+      d += (i ? 'L' : 'M') + F.sx(xx) + ',' + sy(S(xx));
+    }
+    svg.appendChild(el('path', { d, fill: 'none', stroke: css('--curve'), 'stroke-width': 1.8 }));
+
+    if (v <= 4) {
+      svg.appendChild(el('line', { x1: F.sx(v), x2: F.sx(v), y1: sy(tol), y2: sy0, stroke: css('--var'), 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
+      svg.appendChild(el('circle', { cx: F.sx(v), cy: sy(tol), r: 5, fill: css('--card'), stroke: css('--var'), 'stroke-width': 2 }));
+    }
+    const x = state.x, e = S(x);
+    svg.appendChild(el('line', { x1: F.sx(x), x2: F.sx(x), y1: M.t + 4, y2: sy0, stroke: css('--exc'), 'stroke-width': 2.2 }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.sx(x), y1: sy(e), y2: sy(e), stroke: css('--exc'), 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+    svg.appendChild(el('circle', { cx: F.sx(x), cy: sy(e), r: 5, fill: css('--exc') }));
+    markerLabels(svg, F, x, Math.min(v, 4), M.t + 12);
+    // tolerance label last, with a halo so the x line never hides it
+    Object.entries({ stroke: css('--card'), 'stroke-width': 5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }).forEach(([k, val]) => tl.setAttribute(k, val));
+    svg.appendChild(tl);
+  }
+
+  // ---------- example 3: discrete loss ----------
+  const atoms = [0, 10, 20, 50, 100], probs = [0.60, 0.20, 0.12, 0.05, 0.03];
+  const r6 = v => Math.round(v * 1e6) / 1e6;
+  const cum = probs.map((_, k) => r6(probs.slice(0, k + 1).reduce((s, p) => s + p, 0)));
+  const cdf3 = x => { let c = 0; atoms.forEach((t, k) => { if (t <= x) c = cum[k]; }); return c; };
+  const surv3 = x => r6(1 - cdf3(x));
+  const var3 = a => atoms[cum.findIndex(c => c >= a - 1e-12)];
+  const X3 = [-10, 110];
+  const xs3 = $('xs3'), as3 = $('as3');
+  const state3 = { x: 30, a: 0.95 };
+  function setX3(v) { state3.x = Math.max(X3[0], Math.min(X3[1], v)); xs3.value = state3.x; render(); }
+  function setA3(v) { state3.a = v; as3.value = v; render(); }
+  xs3.addEventListener('input', () => { state3.x = +xs3.value; render(); });
+  as3.addEventListener('input', () => { state3.a = +as3.value; render(); });
+  $('snap3').onclick = () => setX3(var3(state3.a));
+  [0.8, 0.9, 0.92, 0.95, 0.97, 0.99].forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = fa(p); b.dataset.a = p;
+    b.onclick = () => setA3(p);
+    $('achips3').appendChild(b);
+  });
+  atoms.forEach((t, k) => {
+    const tr = document.createElement('tr');
+    tr.dataset.k = k;
+    tr.innerHTML = `<td class="mono">${t}</td><td class="mono">${probs[k].toFixed(2)}</td><td class="mono">${cum[k].toFixed(2)}</td><td class="mono">${r6(1 - cum[k]).toFixed(2)}</td>`;
+    tr.onclick = () => setX3(t);
+    $('atab').appendChild(tr);
+  });
+  const fx3 = v => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+  const halo = (node, bg = '--card') => {
+    node.setAttribute('stroke', css(bg)); node.setAttribute('stroke-width', 5);
+    node.setAttribute('paint-order', 'stroke'); node.setAttribute('stroke-linejoin', 'round');
+    return node;
+  };
+
+  const pmf3Svg = $('pmf3'), step3Svg = $('sf3');
+  function drawPmf3(v) {
+    const svg = pmf3Svg; svg.replaceChildren();
+    const F = frame(svg, X3[0], X3[1], 10);
+    const Y1 = 0.72;
+    const sy = y => F.H - M.b - y / Y1 * (F.H - M.t - M.b - 18);
+    const sy0 = sy(0);
+    for (const t of [0.2, 0.4, 0.6]) {
+      svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(t), y2: sy(t), stroke: css('--grid') }));
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(t) + 4, 'text-anchor': 'end' }, t.toFixed(1)));
+    }
+    xAxis(svg, F, sy0);
+    const x = state3.x;
+    svg.appendChild(el('line', { x1: F.sx(v), x2: F.sx(v), y1: M.t + 4, y2: sy0, stroke: css('--var'), 'stroke-width': 1.8, 'stroke-dasharray': '6 4' }));
+    svg.appendChild(el('line', { x1: F.sx(x), x2: F.sx(x), y1: M.t + 4, y2: sy0, stroke: css('--exc'), 'stroke-width': 2.2 }));
+    atoms.forEach((t, k) => {
+      const exc = t > x, col = exc ? css('--exc') : css('--soft');
+      const cx = F.sx(t), cy = sy(probs[k]);
+      svg.appendChild(el('line', { x1: cx, x2: cx, y1: sy0, y2: cy, stroke: col, 'stroke-width': exc ? 4 : 3, 'stroke-linecap': 'round' }));
+      svg.appendChild(el('circle', { cx, cy, r: 5.5, fill: col }));
+      if (t === v) svg.appendChild(el('circle', { cx, cy, r: 10, fill: 'none', stroke: css('--var'), 'stroke-width': 2 }));
+      const lb = halo(el('text', { x: cx, y: cy - 16, 'text-anchor': 'middle', class: exc ? 'lbl' : '' }, probs[k].toFixed(2)));
+      lb.style.fill = col;
+      svg.appendChild(lb);
+    });
+    markerLabels(svg, F, x, v, M.t + 12);
+    const t = halo(el('text', { x: F.W - M.r - 4, y: M.t + 34, 'text-anchor': 'end', class: 'lbl' }, `P(X > x) = ${fp(surv3(x))}`));
+    t.style.fill = css('--exc');
+    svg.appendChild(t);
+  }
+
+  function drawStep3(v) {
+    const svg = step3Svg; svg.replaceChildren();
+    const F = frame(svg, X3[0], X3[1], 10);
+    const h = F.H - M.t - M.b - 18;
+    const sy = p => F.H - M.b - p * h, sy0 = F.H - M.b;
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(t), y2: sy(t), stroke: css('--grid') }));
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(t) + 4, 'text-anchor': 'end' }, String(t)));
+    }
+    xAxis(svg, F, sy0);
+    const tol = r6(1 - state3.a);
+    svg.appendChild(el('rect', { x: M.l, y: sy(tol), width: F.W - M.l - M.r, height: Math.max(0, sy0 - sy(tol)), fill: css('--var-fill') }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(tol), y2: sy(tol), stroke: css('--var'), 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+
+    const bounds = [X3[0], ...atoms, X3[1]];
+    const level = i => (i === 0 ? 1 : surv3(bounds[i]));   // P(X > x) = 1 for x < 0
+    const ok = p => p <= tol + 1e-12;
+    for (let i = 0; i < bounds.length - 1; i++) {
+      const lv = level(i), col = ok(lv) ? css('--var') : css('--curve');
+      svg.appendChild(el('line', { x1: F.sx(bounds[i]), x2: F.sx(bounds[i + 1]), y1: sy(lv), y2: sy(lv), stroke: col, 'stroke-width': 2.4 }));
+      const lb = el('text', { x: (F.sx(bounds[i]) + F.sx(bounds[i + 1])) / 2, y: sy(lv) - 7, 'text-anchor': 'middle' }, lv.toFixed(2));
+      svg.appendChild(halo(lb));
+    }
+    atoms.forEach((t, k) => {
+      const before = level(k), after = level(k + 1);
+      svg.appendChild(el('line', { x1: F.sx(t), x2: F.sx(t), y1: sy(before), y2: sy(after), stroke: css('--soft'), 'stroke-width': 1, 'stroke-dasharray': '2 3' }));
+      svg.appendChild(el('circle', { cx: F.sx(t), cy: sy(before), r: 4, fill: css('--card'), stroke: ok(before) ? css('--var') : css('--curve'), 'stroke-width': 1.8 }));
+      svg.appendChild(el('circle', { cx: F.sx(t), cy: sy(after), r: 4, fill: ok(after) ? css('--var') : css('--curve') }));
+    });
+    svg.appendChild(el('circle', { cx: F.sx(v), cy: sy(surv3(v)), r: 9, fill: 'none', stroke: css('--var'), 'stroke-width': 2 }));
+
+    const x = state3.x, e = surv3(x);
+    svg.appendChild(el('line', { x1: F.sx(x), x2: F.sx(x), y1: M.t + 4, y2: sy0, stroke: css('--exc'), 'stroke-width': 2.2 }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.sx(x), y1: sy(e), y2: sy(e), stroke: css('--exc'), 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+    svg.appendChild(el('circle', { cx: F.sx(x), cy: sy(e), r: 5, fill: css('--exc') }));
+    markerLabels(svg, F, x, v, M.t + 12);
+    const tl = halo(el('text', { x: F.W - M.r - 6, y: sy(tol) - 22, 'text-anchor': 'end', class: 'lbl' }, `1 − α = ${fp(tol)}`));
+    tl.style.fill = css('--var');
+    svg.appendChild(tl);
+  }
+
+  function render3() {
+    const a = state3.a, x = state3.x, v = var3(a), k = atoms.indexOf(v);
+    const e = surv3(x), tol = r6(1 - a), sV = surv3(v), sBefore = r6(sV + probs[k]);
+    $('xv3').textContent = $('s3-x').textContent = fx3(x);
+    $('av3').textContent = fa(a);
+    $('s3-e').textContent = fp(e);
+    $('s3-t').textContent = fp(tol);
+    $('s3-v').textContent = String(v);
+    const bw = p => Math.max(0, Math.min(100, (Math.log10(Math.max(p, 1e-5)) + 5) / 5 * 100));
+    $('b3-e').style.width = (e > 0 ? bw(e) : 0) + '%';
+    $('b3-t').style.width = bw(tol) + '%';
+    $('bn3-e').textContent = fp(e);
+    $('bn3-t').textContent = fp(tol);
+    document.querySelectorAll('#achips3 .chip').forEach(c => c.classList.toggle('on', Math.abs(+c.dataset.a - a) < 1e-9));
+    document.querySelectorAll('#atab tr').forEach(r => r.classList.toggle('cur', +r.dataset.k === k));
+
+    const V = $('verdict3'), xS = fx3(x);
+    const eq = Math.abs(e - tol) < 1e-9;
+    if (x < v) {
+      V.className = 'verdict below';
+      V.innerHTML = `<b>x is below VaR.</b> <span id="vm3"></span> Losses beyond this threshold happen more often than tolerated. Move right to the atom ${v}.`;
+      K(`P(X>${xS}) = ${fp(e)} > ${fp(tol)} = 1-\\alpha.`, $('vm3'));
+    } else if (x === v) {
+      V.className = 'verdict eq';
+      if (eq) {
+        V.innerHTML = `<b>x = VaR = ${v}.</b> <span id="vm3"></span> Here α equals F(${v}), so the exceedance stays at exactly 1 − α all the way to the next atom ${atoms[k + 1]}. VaR takes the left end.`;
+        K(`P(X>${v}) = ${fp(e)} = 1-\\alpha.`, $('vm3'));
+      } else {
+        V.innerHTML = `<b>x = VaR = ${v}.</b> <span id="vm3"></span> No threshold gives exactly 1 − α: just left of ${v} the exceedance is P(X ≥ ${v}) = ${fp(sBefore)}, above the tolerance, and at ${v} it jumps down to ${fp(sV)}. So ${v} is the smallest threshold that works, even though it overshoots.`;
+        K(`P(X>${v}) = ${fp(e)} < ${fp(tol)} = 1-\\alpha.`, $('vm3'));
+      }
+    } else if (eq) {
+      V.className = 'verdict eq';
+      V.innerHTML = `<b>Same exceedance probability as VaR, but x ≠ VaR.</b> <span id="vm3"></span> Every x in [${v}, ${atoms[k + 1]}) gives exactly 1 − α. VaR is the infimum of these thresholds, which is ${v}, not ${xS}.`;
+      K(`P(X>${xS}) = ${fp(e)} = 1-\\alpha.`, $('vm3'));
+    } else {
+      V.className = 'verdict above';
+      V.innerHTML = `<b>x is above VaR.</b> <span id="vm3"></span> The threshold is safe at level α, but not the smallest such one: VaR = ${v}.`;
+      K(`P(X>${xS}) = ${fp(e)} < ${fp(tol)} = 1-\\alpha.`, $('vm3'));
+    }
+
+    const aS = fa(a);
+    K(k === 0
+      ? `F(0) = ${cum[0].toFixed(2)} \\ge \\alpha = ${aS} \\quad\\Rightarrow\\quad \\mathrm{VaR}_{${aS}}(X) = 0.`
+      : `\\begin{aligned} &F(${atoms[k - 1]}) = ${cum[k - 1].toFixed(2)} < \\alpha = ${aS} \\le F(${v}) = ${cum[k].toFixed(2)} \\\\ &\\Rightarrow\\quad \\mathrm{VaR}_{${aS}}(X) = ${v}. \\end{aligned}`,
+      $('step3-3'), true);
+    K(`\\begin{aligned} P(X > ${v}) &= ${fp(sV)} \\le ${fp(tol)} = 1-\\alpha, \\\\ P(X \\ge ${v}) &= ${fp(sBefore)} > ${fp(tol)}, \\text{ so every } x < ${v} \\text{ fails.} \\end{aligned}`, $('step3-4'), true);
+
+    drawPmf3(v);
+    drawStep3(v);
+  }
+
+  // ---------- exceedance chart (example 2) ----------
+  const sf2Svg = $('sf2'), logy2 = $('logy2');
+  logy2.addEventListener('change', render);
+  function drawSf2() {
+    const svg = sf2Svg; svg.replaceChildren();
+    const F = frame(svg, -3, 6);
+    const isLog = logy2.checked, LMIN = -4;
+    const h = F.H - M.t - M.b - 18;
+    const sy = isLog
+      ? p => F.H - M.b - (Math.log10(Math.max(p, 1e-4)) - LMIN) / (0 - LMIN) * h
+      : p => F.H - M.b - p * h;
+    const sy0 = F.H - M.b;
+    const ticks = isLog ? [1e-4, 1e-3, 1e-2, 1e-1, 1] : [0, 0.25, 0.5, 0.75, 1];
+    for (const t of ticks) {
+      svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(t), y2: sy(t), stroke: css('--grid') }));
+      const lab = isLog ? (t === 1 ? '1' : `1e${Math.round(Math.log10(t))}`) : String(t);
+      svg.appendChild(el('text', { x: M.l - 8, y: sy(t) + 4, 'text-anchor': 'end' }, lab));
+    }
+    // plateau band
+    svg.appendChild(el('rect', { x: F.sx(1), y: M.t, width: F.sx(3) - F.sx(1), height: Math.max(0, sy(0.05) - M.t), fill: css('--eq-bg') }));
+    xAxis(svg, F, sy0);
+
+    const tol = 0.05;
+    svg.appendChild(el('rect', { x: M.l, y: sy(tol), width: F.W - M.l - M.r, height: Math.max(0, sy0 - sy(tol)), fill: css('--var-fill') }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.W - M.r, y1: sy(tol), y2: sy(tol), stroke: css('--var'), 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+
+    const N = 360;
+    let d = '';
+    for (let i = 0; i <= N; i++) {
+      const xx = -3 + 9 * i / N;
+      d += (i ? 'L' : 'M') + F.sx(xx) + ',' + sy(surv2(xx));
+    }
+    svg.appendChild(el('path', { d, fill: 'none', stroke: css('--curve'), 'stroke-width': 1.8 }));
+    // the flat piece, emphasised
+    svg.appendChild(el('line', { x1: F.sx(1), x2: F.sx(3), y1: sy(tol), y2: sy(tol), stroke: css('--eq'), 'stroke-width': 4, 'stroke-linecap': 'round' }));
+
+    svg.appendChild(el('line', { x1: F.sx(1), x2: F.sx(1), y1: sy(tol), y2: sy0, stroke: css('--var'), 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }));
+    svg.appendChild(el('circle', { cx: F.sx(1), cy: sy(tol), r: 5, fill: css('--card'), stroke: css('--var'), 'stroke-width': 2 }));
+
+    const x = state2.x, e = surv2(x);
+    svg.appendChild(el('line', { x1: F.sx(x), x2: F.sx(x), y1: M.t + 4, y2: sy0, stroke: css('--exc'), 'stroke-width': 2.2 }));
+    svg.appendChild(el('line', { x1: M.l, x2: F.sx(x), y1: sy(e), y2: sy(e), stroke: css('--exc'), 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+    svg.appendChild(el('circle', { cx: F.sx(x), cy: sy(e), r: 5, fill: css('--exc') }));
+    markerLabels(svg, F, x, 1, M.t + 12);
+
+    const H = { stroke: css('--card'), 'stroke-width': 5, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+    const tl = el('text', { x: F.W - M.r - 6, y: sy(tol) - 8, 'text-anchor': 'end', class: 'lbl', ...H }, '1 − α = 0.05');
+    tl.style.fill = css('--var');
+    const pl = el('text', { x: (F.sx(1) + F.sx(3)) / 2, y: sy(tol) - 10, 'text-anchor': 'middle', class: 'lbl', ...H, stroke: css('--eq-bg') }, 'flat at 0.05');
+    pl.style.fill = css('--eq');
+    svg.append(tl, pl);
+  }
+
+  // ---------- dragging on charts ----------
+  const pdfSvg = $('pdf'), pdf2Svg = $('pdf2');
+  [[pdfSvg, -4, 4, setX], [sfSvg, -4, 4, setX], [pdf2Svg, -3, 6, setX2], [sf2Svg, -3, 6, setX2], [pmf3Svg, X3[0], X3[1], setX3, 0.5], [step3Svg, X3[0], X3[1], setX3, 0.5]].forEach(([svg, X0, X1, set, snap = 0.01]) => {
+    let drag = false;
+    const move = ev => {
+      const r = svg.getBoundingClientRect();
+      set(Math.round(frame(svg, X0, X1).inv(ev.clientX - r.left) / snap) * snap);
+    };
+    svg.addEventListener('pointerdown', ev => { drag = true; svg.setPointerCapture(ev.pointerId); move(ev); });
+    svg.addEventListener('pointermove', ev => { if (drag) move(ev); });
+    svg.addEventListener('pointerup', () => { drag = false; });
+    svg.addEventListener('pointercancel', () => { drag = false; });
+  });
+
+  // ---------- render ----------
+  const K = (s, node, display = false) => {
+    if (window.katex) katex.render(s, node, { throwOnError: false, displayMode: display });
+    else node.textContent = s;
+  };
+
+  function render() {
+    const a = state.a, x = state.x, v = invPhi(a), e = S(x), tol = 1 - a;
+
+    $('xv').textContent = f(x, 2);
+    $('av').textContent = fa(a);
+    $('s-x').textContent = f(x, 2);
+    $('s-e').textContent = fp(e);
+    $('s-t').textContent = fp(tol);
+    $('s-v').textContent = f(v);
+
+    // bars on a log scale so tiny tails are still visible
+    const bw = p => Math.max(0, Math.min(100, (Math.log10(Math.max(p, 1e-5)) + 5) / 5 * 100));
+    $('b-e').style.width = bw(e) + '%';
+    $('b-t').style.width = bw(tol) + '%';
+    $('bn-e').textContent = fp(e);
+    $('bn-t').textContent = fp(tol);
+
+    document.querySelectorAll('#achips .chip').forEach(c => c.classList.toggle('on', Math.abs(+c.dataset.a - a) < 1e-9));
+    document.querySelectorAll('#qtab tr').forEach(r => r.classList.toggle('cur', Math.abs(+r.dataset.a - a) < 1e-9));
+
+    const V = $('verdict');
+    const xS = f(x, 2), vS = f(v);
+    if (Math.abs(x - v) < 0.005) {
+      V.className = 'verdict eq';
+      V.innerHTML = `<b>x ≈ VaR.</b> The exceedance probability equals the tolerance: <span id="vm"></span> This is the boundary point, the smallest threshold that is exceeded with probability at most 1 − α.`;
+      K(`P(X>${xS}) = ${fp(e)} \\approx ${fp(tol)} = 1-\\alpha.`, $('vm'));
+    } else if (x < v) {
+      V.className = 'verdict below';
+      V.innerHTML = `<b>x is below VaR.</b> <span id="vm"></span> Losses beyond this threshold happen more often than tolerated, so x is too small. Move right to reach VaR = ${vS}.`;
+      K(`P(X>${xS}) = ${fp(e)} > ${fp(tol)} = 1-\\alpha.`, $('vm'));
+    } else {
+      V.className = 'verdict above';
+      V.innerHTML = `<b>x is above VaR.</b> <span id="vm"></span> The threshold is safe at level α, but not the smallest such one: VaR = ${vS} is the infimum of these.`;
+      K(`P(X>${xS}) = ${fp(e)} < ${fp(tol)} = 1-\\alpha.`, $('vm'));
+    }
+
+    K(`\\alpha = ${fa(a)} \\quad\\Rightarrow\\quad \\mathrm{VaR}_{${fa(a)}}(X) = \\Phi^{-1}(${fa(a)}) = ${vS}.`, $('step3'), true);
+    K(`P(X > ${vS}) = 1-\\Phi(${vS}) = ${fp(S(v))} = 1-\\alpha.`, $('step4'), true);
+
+    drawDensity({ svg: pdfSvg, X0: -4, X1: 4, Y1: 0.43, dens: pdf, surv: S, x, v });
+    drawSf(v);
+
+    // example 2
+    const x2 = state2.x, e2 = surv2(x2), x2S = f(x2, 2);
+    $('xv2').textContent = x2S;
+    $('s2-x').textContent = x2S;
+    $('s2-e').textContent = fp(e2);
+    const V2 = $('verdict2');
+    if (x2 < 1) {
+      V2.className = 'verdict below';
+      V2.innerHTML = `<b>x is below VaR.</b> <span id="vm2"></span> Too small: losses beyond x happen more often than tolerated.`;
+      K(`P(X>${x2S}) = ${fp(e2)} > 0.05.`, $('vm2'));
+    } else if (x2 <= 3) {
+      V2.className = 'verdict eq';
+      V2.innerHTML = x2 < 1.005
+        ? `<b>x = VaR = 1.</b> <span id="vm2"></span> This is the left end of the interval [1, 3] where the exceedance probability equals 0.05, and the smallest threshold that meets the tolerance.`
+        : `<b>Same exceedance probability as VaR, but x ≠ VaR.</b> <span id="vm2"></span> Every x in [1, 3] gives exactly 0.05. VaR is the infimum of these thresholds, which is 1, not ${x2S}.`;
+      K(`P(X>${x2S}) = 0.05 = 1-\\alpha.`, $('vm2'));
+    } else {
+      V2.className = 'verdict above';
+      V2.innerHTML = `<b>x is above VaR.</b> <span id="vm2"></span> Past the gap, x starts cutting into the large-loss part, so the exceedance probability drops below the tolerance.`;
+      K(`P(X>${x2S}) = ${fp(e2)} < 0.05.`, $('vm2'));
+    }
+    drawDensity({ svg: pdf2Svg, X0: -3, X1: 6, Y1: 0.5, dens: dens2, surv: surv2, x: x2, v: 1, breaks: [1, 3], plateau: [1, 3] });
+    drawSf2();
+
+    render3();
+  }
+
+  // ---------- tabs ----------
+  const views = ['normal', 'gap', 'discrete'];
+  function show(name, push) {
+    if (!views.includes(name)) name = 'normal';
+    views.forEach(n => {
+      $('v-' + n).hidden = n !== name;
+      $('t-' + n).setAttribute('aria-selected', String(n === name));
+    });
+    if (push) history.replaceState(null, '', '#' + name);
+    render();
+  }
+  views.forEach(n => $('t-' + n).addEventListener('click', () => { show(n, true); window.scrollTo({ top: 0 }); }));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  window.addEventListener('resize', render);
+  if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', render);
+
+  function start() {
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [{ left: '$$', right: '$$', display: true }, { left: '\\(', right: '\\)', display: false }],
+        ignoredTags: ['script', 'style', 'svg'],
+      });
+    }
+    render();
+  }
+  show(location.hash.slice(1));
+  window.addEventListener('load', start);
+})();
+</script>
+</body>
+</html>
